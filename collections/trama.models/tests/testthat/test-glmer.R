@@ -117,10 +117,16 @@ test_that("glmer reproduz a saída do lme4::glmer no cbpp: fixos, variância do 
   g <- tr_models_glmer(d, formula = "cbind(incidence, sadios) ~ period + (1 | herd)", familia = "binomial")
   expect_equal(g$classe, "glmer")
   # Reproduz a saída do lme4::glmer no exemplo de ?lme4::glmer (gm1), com 4
-  # decimais — saída do software, não valor publicado em artigo.
-  expect_equal(round(unname(lme4::fixef(g$ajuste)), 4), c(-1.3983, -0.9919, -1.1282, -1.5797))
+  # decimais — saída do software, não valor publicado em artigo. O lme4 2.1-0
+  # refaz os pesos do PIRLS antes da Laplace (NEWS, GH #998) e a 4ª casa mudou.
+  if (utils::packageVersion("lme4") >= "2.1-0") {
+    fixos <- c(-1.3985, -0.9923, -1.1287, -1.5803); var_herd <- 0.4125
+  } else {
+    fixos <- c(-1.3983, -0.9919, -1.1282, -1.5797); var_herd <- 0.4123
+  }
+  expect_equal(round(unname(lme4::fixef(g$ajuste)), 4), fixos)
   re <- tr_models_random_effects(g)
-  expect_equal(round(re$variancia[re$grupo == "herd"], 4), 0.4123)
+  expect_equal(round(re$variancia[re$grupo == "herd"], 4), var_herd)
   expect_equal(round(stats::AIC(g$ajuste), 1), 194.1)
   # E o próprio lme4, na precisão do otimizador.
   ref <- lme4::glmer(cbind(incidence, size - incidence) ~ period + (1 | herd), family = stats::binomial(), data = d)
